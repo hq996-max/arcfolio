@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b303e">
+<meta name="description" content="Arcfolio 合同工作台，在时间轴上管理合同期限、履约提醒和模拟回执。仅限虚构数据演示。">
+<title>Arcfolio · 合同工作台</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="chrome">
+    <div class="brand" aria-label="Arcfolio 本地演示">
+      <span class="brand-mark"><img src="./mark.svg" alt=""></span>
+      <span class="brand-wordmark"><strong>Arcfolio</strong></span>
+      <span class="brand-status">本地演示</span>
+    </div>
+    <div class="workspace-bar">
+      <div class="workspace-path"><strong>合同中控</strong><span class="crumb-divider" aria-hidden="true">/</span><span id="workspaceContext" aria-live="polite"></span></div>
+      <div class="workspace-tools"><button type="button" class="button secondary small" id="contractDetailToggle" aria-controls="workspaceScroll">合同详情</button><button type="button" class="button secondary small overview-toggle" id="reminderOverviewToggle" aria-expanded="false" aria-controls="reminderOverviewPanel">业务总览</button>
+<button type="button" class="button secondary small dashboard-trigger" id="openContractDashboard" aria-haspopup="dialog" aria-controls="contractDashboard"><span aria-hidden="true" class="dashboard-icon"></span>统计看板</button><button type="button" class="button secondary small receipt-alert hidden" id="receiptAlertToggle" data-action="view-receipt-alert" aria-haspopup="dialog">回执异常</button><button type="button" class="button secondary small transfer-toggle" id="contractTransferToggle" aria-expanded="false" aria-controls="contractTransferPanel">导入 / 导出</button><button id="closeContract" type="button" class="icon-button hidden" data-action="close-contract" aria-label="关闭当前合同">×</button></div>
+    </div>
+  </header>
+  <div class="shell">
+    <aside class="library" aria-label="合同目录">
+      <div class="library-top">
+        <div class="library-title"><h2 id="libraryHeading">我的合同</h2><span id="total"></span></div>
+        <div class="library-sections" aria-label="合同分类"><button type="button" class="library-section" data-library-view="active" aria-pressed="true">我的合同 <span class="section-amount" id="activeCount"></span></button><button type="button" class="library-section" data-library-view="archived" aria-pressed="false">已归档 <span class="section-amount" id="archivedCount"></span></button></div>
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="search" type="search" placeholder="搜索名称、机构或编号" aria-label="搜索合同、机构、编号或负责人">
+          <kbd aria-hidden="true" class="shortcut">Ctrl K</kbd>
+        </div>
+        <div class="filters" id="filters" aria-label="按状态筛选合同">
+          <button class="filter active" type="button" data-filter="all">全部</button>
+          <button class="filter" type="button" data-filter="pending">未开始</button>
+          <button class="filter" type="button" data-filter="active">进行中</button>
+          <button class="filter" type="button" data-filter="soon">临期</button>
+          <button class="filter" type="button" data-filter="overdue">已超时</button>
+        </div>
+      </div>
+      <div class="library-list" id="contractList"></div>
+      <div class="library-bottom">
+        <button class="button new-button" type="button" id="newContract">＋ 新建合同</button>
+        <p class="demo-note">仅用虚构数据 · 本机保存 · 短信为模拟发送</p>
+      </div>
+    </aside>
+    <main class="workspace" aria-label="合同中控">
+<section id="reminderOverviewPanel" hidden aria-labelledby="reminderOverviewTitle">
+ <div class="overview-content">
+  <header class="overview-header"><div><h1 id="reminderOverviewTitle" tabindex="-1">业务总览 <span style="font-size:13px;color:var(--muted);font-weight:500">/ 合同</span></h1><p>每份合同占一行，查看履约时间与提醒安排。</p></div><button type="button" class="button secondary small overview-back" id="reminderOverviewClose">返回合同</button></header>
+  <div class="overview-controls">
+   <label class="overview-search">搜索<input type="search" id="overviewSearch" placeholder="合同、机构、负责人或短信内容"></label>
+   <label>合同范围<select id="overviewScope"><option value="all">全部合同</option><option value="active">未归档</option><option value="archived">已归档</option></select></label>
+   <label>合同状态<select id="overviewContractStatus"><option value="all">全部状态</option><option value="pending">未开始</option><option value="active">进行中</option><option value="soon">临期</option><option value="overdue">已超时</option></select></label>
+   <label>提醒状态<select id="overviewRuleStatus"><option value="all">全部提醒</option><option value="upcoming">待发送</option><option value="closed">已关闭</option><option value="paused">已暂停</option><option value="sent">已发送</option><option value="none">未设置提醒</option></select></label>
+   <button type="button" class="button secondary overview-clear" id="overviewClear">清空</button>
+  </div>
+  <p id="overviewCount" class="overview-count" aria-live="polite"></p>
+  <div class="overview-wrap" tabindex="0" role="region" aria-label="合同总表，可横向滚动">
+   <table class="overview-table"><thead><tr><th scope="col">合同 / 机构</th><th scope="col">合同状态</th><th scope="col">合同起止日期</th><th scope="col">时间状态</th><th scope="col">负责人 / 默认号码</th><th scope="col">提醒安排</th><th scope="col">下次提醒</th><th scope="col">操作</th></tr></thead><tbody id="overviewRows"></tbody></table>
+  </div>
+  <nav id="overviewPagination" class="overview-pagination" aria-label="总表分页"></nav>
+ </div>
+</section>
+
+<section id="contractTransferPanel" hidden aria-labelledby="contractTransferTitle">
+  <div class="transfer-content">
+    <header class="transfer-header"><div><h1 id="contractTransferTitle" tabindex="-1">合同导入与导出</h1><p class="transfer-note">仅限演示，请勿录入真实合同或个人信息。</p></div><button type="button" class="button secondary small" id="transferClose">返回合同</button></header>
+    <div class="transfer-controls">
+      <section class="transfer-box"><h2>导入合同</h2><p class="transfer-note">先下载模板，再选择文件预览校验。可为每份合同填写最多 3 条指定日期提醒；合同编号重复时会跳过。</p>
+        <div class="transfer-buttons"><button type="button" class="button secondary small" id="transferTemplate">下载 Excel 模板</button><button type="button" class="button secondary small" id="transferCsvTemplate">CSV 模板</button><button type="button" class="button small" id="transferChoose">选择文件</button> <a class="sample-link" href="./sample-contracts.xlsx" download>下载 20 条示例</a></div>
+        <input type="file" id="transferFile" accept=".xlsx,.csv" hidden>
+      </section>
+      <section class="transfer-box"><h2>导出合同主数据</h2><p class="transfer-note">包括合同、机构与负责人字段。附件、提醒和历史留在本机工作台。</p>
+        <div class="transfer-buttons"><button type="button" class="button secondary small" id="transferExcel">导出 Excel</button><button type="button" class="button secondary small" id="transferCsv">导出 CSV</button></div>
+      </section>
+    </div>
+    <p id="transferStatus" class="transfer-status" role="status" aria-live="polite">选择文件后将在此显示预览。</p>
+    <div id="transferPreview"></div>
+    <button type="button" class="button transfer-commit" id="transferCommit" hidden>确认导入</button>
+  </div>
+</section>
+
+      <div class="workspace-scroll" id="workspaceScroll"><div class="workspace-inner" id="workspace"></div></div>
+    </main>
+  </div>
+</div>
+<input type="file" id="fileInput" class="hidden">
+<div id="toast" class="toast hidden" role="status"></div>
+<div id="contractContextMenu" class="context-menu hidden" role="menu" aria-label="合同操作" tabindex="-1"></div>
+
+<dialog class="contract-dashboard" id="contractDashboard" aria-labelledby="contractDashboardTitle">
+  <header class="dashboard-head">
+    <div><h2 id="contractDashboardTitle">统计看板</h2><p>按当前浏览器中保存的合同与短信记录统计。</p></div>
+    <form method="dialog"><button class="icon-button" id="closeContractDashboard" aria-label="关闭统计看板" autofocus>×</button></form>
+  </header>
+  <div class="dashboard-body">
+    <div class="dashboard-controls">
+      <label>合同范围
+        <select id="dashboardScope"><option value="all">全部合同</option><option value="active">未归档</option><option value="archived">已归档</option></select>
+      </label>
+      <label>短信发送时间
+        <select id="dashboardPeriod"><option value="30">最近 30 天</option><option value="90">最近 90 天</option><option value="all">全部时间</option></select>
+      </label>
+    </div>
+    <div id="dashboardOverview"></div>
+    <section class="dashboard-detail" aria-labelledby="dashboardDetailTitle">
+      <div class="dashboard-detail-head">
+        <h3 id="dashboardDetailTitle">短信记录明细</h3>
+        <label>发送状态<select id="dashboardDeliveryFilter">
+          <option value="all">全部状态</option><option value="attention">需跟进</option>
+          <option value="sent">已发送</option><option value="failed">发送失败</option><option value="unknown">状态未知</option>
+        </select></label>
+      </div>
+      <div id="dashboardDetails"></div>
+    </section>
+  </div>
+</dialog>
+<dialog class="sms-dialog delete-dialog" id="deleteContractDialog" aria-labelledby="deleteContractTitle"></dialog>
+<dialog class="sms-dialog" id="smsDialog" aria-labelledby="smsDialogTitle"></dialog>
+<dialog class="sms-dialog overview-dialog" id="overviewReminderDialog" aria-labelledby="overviewReminderDialogTitle"></dialog>
+<dialog class="sms-dialog receipt-import" id="receiptImportDialog" aria-labelledby="receiptImportTitle"></dialog>
+<script src="./vendor/jszip.min.js"></script>
+<script src="./workspace.js"></script>
+</body>
+</html>
